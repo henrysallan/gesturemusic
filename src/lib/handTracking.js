@@ -11,7 +11,7 @@ export async function initHandLandmarker() {
     baseOptions: {
       modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
     },
-    numHands: 1,
+  numHands: 2,
     runningMode: 'VIDEO',
     minHandDetectionConfidence: 0.6,
     minHandPresenceConfidence: 0.6,
@@ -32,17 +32,22 @@ export async function runHandTracking({ video, canvas, handLandmarker, onFrame }
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       const now = performance.now()
       const results = handLandmarker.detectForVideo(video, now)
-      let fingerCount = 0
+      const hands = []
       if (results?.landmarks?.length) {
-        for (const lm of results.landmarks) {
+        for (let h = 0; h < results.landmarks.length; h++) {
+          const lm = results.landmarks[h]
+          const handedness = results.handedness?.[h]?.[0]?.categoryName || 'Unknown'
           draw.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: '#4cc9f0', lineWidth: 2 })
           draw.drawLandmarks(lm, { color: '#b5179e', radius: 2 })
-          fingerCount = countFingers(lm)
+          const fingers = countFingers(lm)
+          const { x, y } = palmCenter(lm)
+          const combo = fingerCombo(lm)
+          hands.push({ fingers, handedness, pos: { x, y }, combo })
         }
       }
       const dt = now - lastTime
       lastTime = now
-      onFrame?.({ fps: 1000 / Math.max(1, dt), fingerCount })
+  onFrame?.({ fps: 1000 / Math.max(1, dt), hands })
     }
     requestAnimationFrame(render)
   }
@@ -64,4 +69,21 @@ function countFingers(lm) {
   }
   // Clamp to 0..5
   return Math.max(0, Math.min(5, count))
+}
+
+function palmCenter(lm) {
+  // average of wrist(0) and MCPs 5,9,13,17
+  const idxs = [0, 5, 9, 13, 17]
+  let x = 0, y = 0
+  for (const i of idxs) { x += lm[i].x; y += lm[i].y }
+  x /= idxs.length; y /= idxs.length
+  return { x, y }
+}
+
+function fingerCombo(lm) {
+  // Boolean map of extended state for each finger, index..pinky
+  const tips = [8,12,16,20]
+  const bases = [5,9,13,17]
+  const ext = tips.map((t,i)=> (lm[t].y + 0.04 < lm[bases[i]].y))
+  return { index: ext[0], middle: ext[1], ring: ext[2], pinky: ext[3] }
 }

@@ -58,13 +58,6 @@ export default function Knob({ label, min=0, max=1, step=0.01, value, onChange, 
         <div className="label">{label}</div>
         <div className="val">{format ? format(value) : value}</div>
       </div>
-      <style jsx>{`
-        .knob { background:#0e141d; border:1px solid #1f2835; border-radius:8px; padding:8px; display:flex; align-items:center; gap:8px; }
-        .dial { cursor: ns-resize; user-select:none; }
-        .dial.dragging { filter: drop-shadow(0 0 6px rgba(76,201,240,0.4)); }
-        .label { color:#8aa0b6; font-size:12px; }
-        .val { font-size:12px; }
-      `}</style>
     </div>
   )
 }

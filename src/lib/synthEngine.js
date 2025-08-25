@@ -13,6 +13,8 @@ const DEGREE_TO_TRIAD = {
   3: ['E4', 'G4', 'B4'],
   4: ['F4', 'A4', 'C5'],
   5: ['G4', 'B4', 'D5'],
+  6: ['A3', 'C4', 'E4'],
+  7: ['B3', 'D4', 'F4'],
 }
 
 export class SynthEngine {
@@ -30,8 +32,11 @@ export class SynthEngine {
 
     this.filter = new Tone.Filter(1200, 'lowpass', -12)
     this.filter.Q.value = 0.2
-    this.synth.connect(this.filter)
-    this.filter.toDestination()
+    this.reverb = new Tone.Reverb({ decay: 2.5, wet: 0.15 })
+    this.delay = new Tone.FeedbackDelay({ delayTime: 0.25, feedback: 0.25, wet: 0.0 })
+    this.volume = new Tone.Volume(-10)
+
+    this.synth.chain(this.filter, this.delay, this.reverb, this.volume, Tone.Destination)
   }
 
   async ensureStarted() {
@@ -50,6 +55,13 @@ export class SynthEngine {
     this.filter.Q.value = resonance * 20 // scale 0..1 to 0..20-ish
   }
 
+  setSynth({ oscType, volume, reverb, delayMix }) {
+    if (oscType) this.synth.set({ oscillator: { type: oscType } })
+    if (typeof volume === 'number') this.volume.volume.value = volume
+    if (typeof reverb === 'number') this.reverb.wet.value = reverb
+    if (typeof delayMix === 'number') this.delay.wet.value = delayMix
+  }
+
   setPlayMode(mode) {
     if (this.mode === mode) return
     this.mode = mode
@@ -58,16 +70,20 @@ export class SynthEngine {
     if (this.currentDegree) this._applyDegree()
   }
 
-  updateDegree(degree) {
-    if (this.currentDegree === degree) return
+  updateDegree(degree, extensions = { seventh: false, ninth: false }) {
+    if (this.currentDegree === degree && JSON.stringify(this.extensions) === JSON.stringify(extensions)) return
     this.currentDegree = degree
+    this.extensions = extensions
     this._applyDegree()
   }
 
   _applyDegree() {
     if (!this.currentDegree) return
-    const notes = DEGREE_TO_TRIAD[this.currentDegree]
-    if (!notes) return
+  let notes = [...(DEGREE_TO_TRIAD[this.currentDegree] || [])]
+  if (!notes.length) return
+  // Add extensions
+  const extNotes = getExtensions(this.currentDegree, this.extensions)
+  notes = notes.concat(extNotes)
     switch (this.mode) {
       case PLAY_MODES.ONCE:
         this._clearArp()
@@ -109,4 +125,20 @@ export class SynthEngine {
     this.synth.releaseAll()
     this.currentDegree = null
   }
+}
+
+function getExtensions(degree, extensions) {
+  const ext = []
+  if (!extensions) return ext
+  // Compute scale degrees for 7th (diatonic) and 9th
+  const scale = ['C','D','E','F','G','A','B']
+  const rootIdx = (degree - 1 + 7) % 7
+  // Basic mapping to note names at 4th octave
+  const noteName = (i, oct=4) => `${scale[(i+7)%7]}${oct}`
+  // Simple diatonic stack
+  const seventh = noteName(rootIdx + 6, 4) // may be b7 on vii but fine for demo
+  const ninth = noteName(rootIdx + 1, 5)
+  if (extensions.seventh) ext.push(seventh)
+  if (extensions.ninth) ext.push(ninth)
+  return ext
 }
