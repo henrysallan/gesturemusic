@@ -1,12 +1,34 @@
-# React + Vite
+## GestureMusic
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web-based music app powered by hand tracking + Tone.js.
 
-Currently, two official plugins are available:
+Features
+- Webcam video with MediaPipe Hands overlay
+- Finger counting maps 1–5 to I–V triads in C major
+- Playback modes: play once, sustain, arpeggiate
+- Mouse-draggable synth knobs (ADSR, filter cutoff, resonance)
+- Ready for GitHub Pages deployment (workflow included)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Quick start
+1. Install deps
+```
+npm install
+```
+2. Run dev server
+```
+npm run dev
+```
+3. Open the app, click Start Camera and allow access. Click the mode dropdown to switch playback modes.
 
-## Expanding the ESLint configuration
+Build
+```
+npm run build
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Deploy to GitHub Pages
+- Push to `main` or `master`. The included GitHub Action builds and publishes `dist/` to the `gh-pages` branch.
+- Ensure Pages is set to deploy from `gh-pages` in your repo settings.
+
+Notes
+- First audio playback requires a user gesture; starting the camera also resumes the audio context.
+- Finger detection uses a simple heuristic based on fingertip vs MCP joint y positions which works best with an upright hand facing the camera.
